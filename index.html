@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Электролиз — интерактивный тренажёр по заданиям</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f6f2e9;
+      color: #182026;
+      overflow: hidden;
+    }
+    .chem-eq {
+      font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+    }
+    .tab-btn.active {
+      background-color: #174c6b;
+      color: #ffffff;
+      border-color: #174c6b;
+    }
+    .dot-btn.active {
+      background-color: #174c6b;
+      color: #ffffff;
+      border-color: #174c6b;
+    }
+    .dot-btn.done {
+      background-color: #e5f5ec;
+      color: #187246;
+      border-color: #8bd0ab;
+    }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+  <!-- Шапка тренажёра -->
+  <header class="bg-[#fffdf8] border-b border-[#d8cebe] shrink-0">
+    <div class="max-w-5xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h1 class="text-base sm:text-lg font-bold text-[#182026]">Электролиз: практикум по заданиям</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <div id="globalScore" class="px-3 py-1 rounded-xl bg-[#e3eff6] text-[#174c6b] text-xs font-semibold">
+          Выполнено: 0 / 17
+        </div>
+        <button id="resetAllBtn" class="px-3 py-1 rounded-xl border border-[#d8cebe] bg-[#f6f2e9] hover:bg-[#ebe4d8] text-xs font-medium cursor-pointer transition">
+          Сбросить
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Основной контент (без прокрутки) -->
+  <main class="max-w-5xl w-full mx-auto px-4 py-3 flex-1 flex flex-col min-h-0 overflow-hidden">
+    <!-- Навигация по 4 блокам -->
+    <nav class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 shrink-0" aria-label="Блоки заданий">
+      <button data-block="1" class="tab-btn active p-2 rounded-xl border border-[#d8cebe] bg-[#fffdf8] text-left text-xs font-semibold transition cursor-pointer">
+        <div>Блок 1</div>
+        <div class="font-normal opacity-80 text-[11px]">Состав и конкуренция</div>
+      </button>
+      <button data-block="2" class="tab-btn p-2 rounded-xl border border-[#d8cebe] bg-[#fffdf8] text-left text-xs font-semibold transition cursor-pointer">
+        <div>Блок 2</div>
+        <div class="font-normal opacity-80 text-[11px]">Типовые ловушки</div>
+      </button>
+      <button data-block="3" class="tab-btn p-2 rounded-xl border border-[#d8cebe] bg-[#fffdf8] text-left text-xs font-semibold transition cursor-pointer">
+        <div>Блок 3</div>
+        <div class="font-normal opacity-80 text-[11px]">Конструктор полуреакций</div>
+      </button>
+      <button data-block="4" class="tab-btn p-2 rounded-xl border border-[#d8cebe] bg-[#fffdf8] text-left text-xs font-semibold transition cursor-pointer">
+        <div>Блок 4</div>
+        <div class="font-normal opacity-80 text-[11px]">Прогноз и уравнения</div>
+      </button>
+    </nav>
+
+    <!-- Контейнер строго ОДНОГО текущего вопроса -->
+    <section id="blockContainer" class="flex-1 flex flex-col min-h-0 overflow-hidden"></section>
+
+    <!-- Нижняя навигация по вопросам внутри блока -->
+    <div class="mt-3 flex items-center justify-between gap-2 shrink-0">
+      <button id="prevQBtn" class="px-4 py-2 rounded-xl border border-[#d8cebe] bg-[#fffdf8] hover:bg-[#ebe4d8] text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-default">
+        ← Назад
+      </button>
+      <div id="qDots" class="flex items-center gap-1.5 flex-wrap justify-center"></div>
+      <button id="nextQBtn" class="px-4 py-2 rounded-xl bg-[#174c6b] hover:opacity-95 text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-default">
+        Далее →
+      </button>
+    </div>
+  </main>
+
+  <footer class="border-t border-[#d8cebe] bg-[#fffdf8] py-2 px-4 text-center text-[11px] text-[#5a6570] shrink-0">
+    Один вопрос на экран · без прокрутки · мгновенная проверка с пояснениями
+  </footer>
+
+  <script>
+    // ==================== ДАННЫЕ ВСЕХ 4 БЛОКОВ ====================
+    const BLOCK_1_TASKS = [
+      {
+        id: 'b1_1',
+        title: '1. Расплав KCl, графитовые электроды',
+        particles: ['K⁺', 'Cl⁻', 'H₂O', 'SO₄²⁻', 'Cuₐₙₒд'],
+        correctParticles: ['K⁺', 'Cl⁻'],
+        cathodeOpts: ['K⁺', 'H₂O', 'Cl⁻'],
+        anodeOpts: ['Cl⁻', 'H₂O', 'K⁺'],
+        correctCathode: 'K⁺',
+        correctAnode: 'Cl⁻',
+        explain: 'В расплаве воды нет — присутствуют только ионы K⁺ и Cl⁻. Конкуренции нет.'
+      },
+      {
+        id: 'b1_2',
+        title: '2. Водный раствор KCl, графитовые электроды',
+        particles: ['K⁺', 'Cl⁻', 'H₂O', 'OH⁻', 'SO₄²⁻'],
+        correctParticles: ['K⁺', 'Cl⁻', 'H₂O'],
+        cathodeOpts: ['H₂O', 'K⁺', 'Cl⁻'],
+        anodeOpts: ['Cl⁻', 'H₂O', 'K⁺'],
+        correctCathode: 'H₂O',
+        correctAnode: 'Cl⁻',
+        explain: 'K⁺ — активный металл, поэтому в воде на катоде побеждает H₂O. На аноде бескислородный Cl⁻ побеждает воду.'
+      },
+      {
+        id: 'b1_3',
+        title: '3. Водный раствор CuSO₄, графитовые электроды',
+        particles: ['Cu²⁺', 'SO₄²⁻', 'H₂O', 'Cl⁻', 'Cuₐₙₒд'],
+        correctParticles: ['Cu²⁺', 'SO₄²⁻', 'H₂O'],
+        cathodeOpts: ['Cu²⁺', 'H₂O', 'SO₄²⁻'],
+        anodeOpts: ['H₂O', 'SO₄²⁻', 'Cu²⁺'],
+        correctCathode: 'Cu²⁺',
+        correctAnode: 'H₂O',
+        explain: 'Cu²⁺ стоит после водорода и восстанавливается легче воды. SO₄²⁻ не окисляется — на аноде побеждает H₂O.'
+      },
+      {
+        id: 'b1_4',
+        title: '4. Водный раствор CuCl₂, медный анод',
+        particles: ['Cu²⁺', 'Cl⁻', 'H₂O', 'Cuₐₙₒд', 'SO₄²⁻'],
+        correctParticles: ['Cu²⁺', 'Cl⁻', 'H₂O', 'Cuₐₙₒд'],
+        cathodeOpts: ['Cu²⁺', 'H₂O', 'Cl⁻'],
+        anodeOpts: ['Cuₐₙₒд', 'Cl⁻', 'H₂O'],
+        correctCathode: 'Cu²⁺',
+        correctAnode: 'Cuₐₙₒд',
+        explain: 'На катоде восстанавливается Cu²⁺. Медный анод растворимый — окисляется сам металл электрода раньше Cl⁻ и H₂O.'
+      },
+      {
+        id: 'b1_5',
+        title: '5. Водный раствор Na₂SO₄, инертные электроды',
+        particles: ['Na⁺', 'SO₄²⁻', 'H₂O', 'Cl⁻', 'OH⁻'],
+        correctParticles: ['Na⁺', 'SO₄²⁻', 'H₂O'],
+        cathodeOpts: ['H₂O', 'Na⁺', 'SO₄²⁻'],
+        anodeOpts: ['H₂O', 'SO₄²⁻', 'Na⁺'],
+        correctCathode: 'H₂O',
+        correctAnode: 'H₂O',
+        explain: 'Na⁺ слишком активен, а SO₄²⁻ устойчив к окислению. На обоих электродах побеждает H₂O.'
+      }
+    ];
+
+    const BLOCK_2_TASKS = [
+      {
+        id: 'b2_1',
+        title: '1. Электролиз водного раствора KF (графит)',
+        question: 'Что выделится на аноде (+)?',
+        options: ['А) F₂', 'Б) O₂', 'В) смесь F₂ и O₂'],
+        correctIndex: 1,
+        explain: 'Фторид-ион F⁻ не окисляется в водном растворе — на инертном аноде окисляется вода с выделением O₂.'
+      },
+      {
+        id: 'b2_2',
+        title: '2. Электролиз водного раствора AgNO₃ (Pt анод)',
+        question: 'Что преимущественно пойдёт на катоде (−)?',
+        options: ['А) восстановление H₂O', 'Б) восстановление Ag⁺', 'В) одновременное выделение Ag и H₂ в равных долях'],
+        correctIndex: 1,
+        explain: 'Ag⁺ стоит в ряду напряжений после водорода, поэтому на катоде восстанавливается именно серебро.'
+      },
+      {
+        id: 'b2_3',
+        title: '3. Электролиз водного раствора CuSO₄ с медным анодом',
+        question: 'Что произойдёт с массой электродов и концентрацией Cu²⁺?',
+        options: [
+          'А) катод тяжелеет, анод растворяется, [Cu²⁺] почти не меняется',
+          'Б) оба электрода растворяются, [Cu²⁺] растёт',
+          'В) катод не меняется, на аноде выделяется O₂'
+        ],
+        correctIndex: 0,
+        explain: 'Сколько меди окисляется на аноде до Cu²⁺, столько же восстанавливается на катоде — концентрация Cu²⁺ сохраняется.'
+      },
+      {
+        id: 'b2_4',
+        title: '4. Электролиз водного раствора NaOH (инертные электроды)',
+        question: 'Какие вещества являются первичными продуктами электролиза?',
+        options: [
+          'А) металлический Na и O₂',
+          'Б) H₂ на катоде и O₂ на аноде (разлагается вода)',
+          'В) Na и H₂O₂'
+        ],
+        correctIndex: 1,
+        explain: 'Na⁺ не восстанавливается в воде, а в щелочной среде разлагается вода: H₂ на катоде и O₂ на аноде.'
+      }
+    ];
+
+    const BLOCK_3_TASKS = [
+      {
+        id: 'b3_1',
+        title: 'CaCl₂ (расплав)',
+        cathodeEq: 'Ca²⁺ + 2e⁻ → Ca',
+        cathodeProc: 'восстановление',
+        anodeEq: '2Cl⁻ − 2e⁻ → Cl₂',
+        anodeProc: 'окисление',
+        eqPoolCath: ['Ca²⁺ + 2e⁻ → Ca', '2H₂O + 2e⁻ → H₂ + 2OH⁻', 'Ag⁺ + e⁻ → Ag'],
+        eqPoolAno: ['2Cl⁻ − 2e⁻ → Cl₂', '2H₂O − 4e⁻ → O₂ + 4H⁺', '2Br⁻ − 2e⁻ → Br₂'],
+        explain: 'В расплаве воды нет: катион Ca²⁺ принимает электроны (восстановление), хлорид Cl⁻ отдаёт (окисление).'
+      },
+      {
+        id: 'b3_2',
+        title: 'NaBr (водный раствор, графит)',
+        cathodeEq: '2H₂O + 2e⁻ → H₂ + 2OH⁻',
+        cathodeProc: 'восстановление',
+        anodeEq: '2Br⁻ − 2e⁻ → Br₂',
+        anodeProc: 'окисление',
+        eqPoolCath: ['2H₂O + 2e⁻ → H₂ + 2OH⁻', 'Na⁺ + e⁻ → Na', 'Ni²⁺ + 2e⁻ → Ni'],
+        eqPoolAno: ['2Br⁻ − 2e⁻ → Br₂', '2H₂O − 4e⁻ → O₂ + 4H⁺', 'Ag − e⁻ → Ag⁺'],
+        explain: 'Na⁺ в воде не восстанавливается — идёт восстановление H₂O. На аноде Br⁻ окисляется легче воды.'
+      },
+      {
+        id: 'b3_3',
+        title: 'NiSO₄ (водный раствор, инертный анод)',
+        cathodeEq: 'Ni²⁺ + 2e⁻ → Ni',
+        cathodeProc: 'восстановление',
+        anodeEq: '2H₂O − 4e⁻ → O₂ + 4H⁺',
+        anodeProc: 'окисление',
+        eqPoolCath: ['Ni²⁺ + 2e⁻ → Ni', '2H₂O + 2e⁻ → H₂ + 2OH⁻', 'Ca²⁺ + 2e⁻ → Ca'],
+        eqPoolAno: ['2H₂O − 4e⁻ → O₂ + 4H⁺', '2Cl⁻ − 2e⁻ → Cl₂', '2Br⁻ − 2e⁻ → Br₂'],
+        explain: 'На катоде восстанавливается Ni²⁺, а SO₄²⁻ не окисляется — вместо него на аноде окисляется вода.'
+      },
+      {
+        id: 'b3_4',
+        title: 'AgNO₃ (водный раствор, серебряный анод)',
+        cathodeEq: 'Ag⁺ + e⁻ → Ag',
+        cathodeProc: 'восстановление',
+        anodeEq: 'Ag − e⁻ → Ag⁺',
+        anodeProc: 'окисление',
+        eqPoolCath: ['Ag⁺ + e⁻ → Ag', '2H₂O + 2e⁻ → H₂ + 2OH⁻', 'Ni²⁺ + 2e⁻ → Ni'],
+        eqPoolAno: ['Ag − e⁻ → Ag⁺', '2H₂O − 4e⁻ → O₂ + 4H⁺', '2Cl⁻ − 2e⁻ → Cl₂'],
+        explain: 'Серебряный анод растворим: он сам окисляется до Ag⁺, а на катоде ионы Ag⁺ восстанавливаются до металла.'
+      }
+    ];
+
+    const BLOCK_4_TASKS = [
+      {
+        id: 'b4_1',
+        title: '1. LiCl (расплав)',
+        cathProd: 'Li',
+        cathPh: 'нейтральная',
+        anoProd: 'Cl₂',
+        anoPh: 'нейтральная',
+        sumEq: '2LiCl → 2Li + Cl₂',
+        cathProdOpts: ['Li', 'H₂', 'Cu'],
+        anoProdOpts: ['Cl₂', 'O₂', 'I₂'],
+        sumEqOpts: [
+          '2LiCl → 2Li + Cl₂',
+          '2LiCl + 2H₂O → 2LiOH + H₂ + Cl₂',
+          '2H₂O → 2H₂ + O₂'
+        ],
+        explain: 'Расплав не содержит воды: образуются металлический литий и хлор, среда остаётся нейтральной.'
+      },
+      {
+        id: 'b4_2',
+        title: '2. KI (водный раствор, графит)',
+        cathProd: 'H₂',
+        cathPh: 'щелочная',
+        anoProd: 'I₂',
+        anoPh: 'нейтральная',
+        sumEq: '2KI + 2H₂O → 2KOH + H₂ + I₂',
+        cathProdOpts: ['H₂', 'K', 'Cu'],
+        anoProdOpts: ['I₂', 'O₂', 'Cl₂'],
+        sumEqOpts: [
+          '2KI + 2H₂O → 2KOH + H₂ + I₂',
+          '2KI → 2K + I₂',
+          '2H₂O → 2H₂ + O₂'
+        ],
+        explain: 'На катоде восстанавливается вода (H₂ и щелочная среда OH⁻), на аноде окисляется I⁻ до I₂.'
+      },
+      {
+        id: 'b4_3',
+        title: '3. Cu(NO₃)₂ (водный раствор, графит)',
+        cathProd: 'Cu',
+        cathPh: 'нейтральная',
+        anoProd: 'O₂',
+        anoPh: 'кислая',
+        sumEq: '2Cu(NO₃)₂ + 2H₂O → 2Cu + 4HNO₃ + O₂',
+        cathProdOpts: ['Cu', 'H₂', 'Li'],
+        anoProdOpts: ['O₂', 'Cl₂', 'I₂'],
+        sumEqOpts: [
+          '2Cu(NO₃)₂ + 2H₂O → 2Cu + 4HNO₃ + O₂',
+          '2Cu(NO₃)₂ → 2Cu + 2NO₂ + O₂',
+          '2H₂O → 2H₂ + O₂'
+        ],
+        explain: 'На катоде оседает медь, а на аноде вместо NO₃⁻ окисляется вода с выделением O₂ и образованием HNO₃ (кислая среда).'
+      },
+      {
+        id: 'b4_4',
+        title: '4. H₂SO₄ (разбавленный водный раствор, Pt)',
+        cathProd: 'H₂',
+        cathPh: 'кислая',
+        anoProd: 'O₂',
+        anoPh: 'кислая',
+        sumEq: '2H₂O → 2H₂ + O₂',
+        cathProdOpts: ['H₂', 'Cu', 'Li'],
+        anoProdOpts: ['O₂', 'Cl₂', 'I₂'],
+        sumEqOpts: [
+          '2H₂O → 2H₂ + O₂',
+          '2H₂SO₄ → 2H₂ + 2SO₂ + O₂',
+          '2Cu(NO₃)₂ + 2H₂O → 2Cu + 4HNO₃ + O₂'
+        ],
+        explain: 'Идёт электролиз воды (H₂ на катоде, O₂ на аноде), раствор остаётся кислым и концентрируется.'
+      }
+    ];
+
+    const TOTAL_TASKS = BLOCK_1_TASKS.length + BLOCK_2_TASKS.length + BLOCK_3_TASKS.length + BLOCK_4_TASKS.length;
+    let activeBlock = 1;
+    let qIndex = 0;
+    const solved = new Set();
+
+    function getCurrentList() {
+      if (activeBlock === 1) return BLOCK_1_TASKS;
+      if (activeBlock === 2) return BLOCK_2_TASKS;
+      if (activeBlock === 3) return BLOCK_3_TASKS;
+      return BLOCK_4_TASKS;
+    }
+
+    function updateScore() {
+      document.getElementById('globalScore').textContent = `Выполнено: ${solved.size} / ${TOTAL_TASKS}`;
+    }
+
+    function updateNav() {
+      const list = getCurrentList();
+      document.getElementById('prevQBtn').disabled = qIndex === 0;
+      document.getElementById('nextQBtn').disabled = qIndex >= list.length - 1;
+      const dots = document.getElementById('qDots');
+      dots.innerHTML = '';
+      list.forEach((t, i) => {
+        const b = document.createElement('button');
+        b.textContent = String(i + 1);
+        b.className = 'dot-btn w-8 h-8 rounded-lg border border-[#d8cebe] bg-[#fffdf8] text-xs font-semibold cursor-pointer transition' +
+          (i === qIndex ? ' active' : (solved.has(t.id) ? ' done' : ''));
+        b.addEventListener('click', () => {
+          qIndex = i;
+          renderActiveBlock();
+        });
+        dots.appendChild(b);
+      });
+    }
+
+    function showFeedback(el, ok, text) {
+      el.className = ok
+        ? 'mt-3 p-3 rounded-xl text-xs sm:text-sm bg-[#e5f5ec] text-[#187246] border border-[#8bd0ab]'
+        : 'mt-3 p-3 rounded-xl text-xs sm:text-sm bg-[#fdeaea] text-[#a32626] border border-[#ec9e9e]';
+      el.innerHTML = text;
+      el.classList.remove('hidden');
+    }
+
+    // ==================== РЕНДЕР БЛОКА 1 ====================
+    function renderBlock1(host) {
+      const t = BLOCK_1_TASKS[qIndex];
+      host.innerHTML = '';
+      const card = document.createElement('div');
+      card.className = 'bg-[#fffdf8] border border-[#d8cebe] rounded-2xl p-4 sm:p-5 shadow-sm flex-1 flex flex-col justify-between min-h-0 overflow-hidden';
+      card.innerHTML = `
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="font-bold text-base sm:text-lg">${t.title}</h2>
+            <span class="status-pill text-xs font-semibold px-2.5 py-0.5 rounded-full ${solved.has(t.id) ? 'bg-[#e5f5ec] text-[#187246]' : 'bg-[#efe9dc] text-[#5a6570]'}">
+              ${solved.has(t.id) ? 'Решено' : `Вопрос ${qIndex + 1} из ${BLOCK_1_TASKS.length}`}
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-[#5a6570] mb-2">Отметьте все частицы, присутствующие у электродов:</p>
+          <div class="flex flex-wrap gap-2 mb-4" data-role="particles">
+            ${t.particles.map(p => `
+              <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#d8cebe] bg-[#f6f2e9] text-xs sm:text-sm font-semibold cursor-pointer hover:bg-[#ebe4d8]">
+                <input type="checkbox" value="${p}" class="accent-[#174c6b]" />
+                <span>${p}</span>
+              </label>
+            `).join('')}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3 text-xs sm:text-sm">
+            <div>
+              <label class="block text-[#155a94] font-semibold mb-1">Победитель на катоде (−)</label>
+              <select data-role="cathode" class="w-full rounded-xl border border-[#d8cebe] bg-[#f6f2e9] px-3 py-2">
+                <option value="">— выберите —</option>
+                ${t.cathodeOpts.map(o => `<option value="${o}">${o}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[#b3382b] font-semibold mb-1">Победитель на аноде (+)</label>
+              <select data-role="anode" class="w-full rounded-xl border border-[#d8cebe] bg-[#f6f2e9] px-3 py-2">
+                <option value="">— выберите —</option>
+                ${t.anodeOpts.map(o => `<option value="${o}">${o}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <button data-role="check" class="px-5 py-2.5 rounded-xl bg-[#174c6b] hover:opacity-95 text-white text-sm font-semibold cursor-pointer">
+            Проверить
+          </button>
+          <div data-role="fb" class="hidden"></div>
+        </div>
+      `;
+      card.querySelector('[data-role="check"]').addEventListener('click', () => {
+        const picked = Array.from(card.querySelectorAll('input[type="checkbox"]:checked')).map(el => el.value).sort();
+        const need = [...t.correctParticles].sort();
+        const particlesOk = JSON.stringify(picked) === JSON.stringify(need);
+        const catOk = card.querySelector('[data-role="cathode"]').value === t.correctCathode;
+        const anoOk = card.querySelector('[data-role="anode"]').value === t.correctAnode;
+        const fb = card.querySelector('[data-role="fb"]');
+
+        if (particlesOk && catOk && anoOk) {
+          solved.add(t.id);
+          updateScore();
+          updateNav();
+          card.querySelector('.status-pill').textContent = 'Решено';
+          card.querySelector('.status-pill').className = 'status-pill text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#e5f5ec] text-[#187246]';
+          showFeedback(fb, true, `<strong>Верно!</strong> ${t.explain}`);
+        } else {
+          const notes = [];
+          if (!particlesOk) notes.push('проверьте набор частиц (не забудьте H₂O в растворе или материал растворимого анода)');
+          if (!catOk) notes.push('пересмотрите победителя на катоде (−)');
+          if (!anoOk) notes.push('пересмотрите победителя на аноде (+)');
+          showFeedback(fb, false, `<strong>Есть неточности:</strong> ${notes.join('; ')}.`);
+        }
+      });
+      host.appendChild(card);
+    }
+
+    // ==================== РЕНДЕР БЛОКА 2 ====================
+    function renderBlock2(host) {
+      const t = BLOCK_2_TASKS[qIndex];
+      host.innerHTML = '';
+      const card = document.createElement('div');
+      card.className = 'bg-[#fffdf8] border border-[#d8cebe] rounded-2xl p-4 sm:p-5 shadow-sm flex-1 flex flex-col justify-between min-h-0 overflow-hidden';
+      card.innerHTML = `
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="font-bold text-base sm:text-lg">${t.title}</h2>
+            <span class="status-pill text-xs font-semibold px-2.5 py-0.5 rounded-full ${solved.has(t.id) ? 'bg-[#e5f5ec] text-[#187246]' : 'bg-[#efe9dc] text-[#5a6570]'}">
+              ${solved.has(t.id) ? 'Решено' : `Вопрос ${qIndex + 1} из ${BLOCK_2_TASKS.length}`}
+            </span>
+          </div>
+          <p class="text-sm sm:text-base font-medium mb-4">${t.question}</p>
+          <div class="space-y-2.5 mb-3">
+            ${t.options.map((opt, idx) => `
+              <button data-idx="${idx}" class="opt-btn w-full text-left px-4 py-3 rounded-xl border border-[#d8cebe] bg-[#f6f2e9] hover:bg-[#e3eff6] text-sm font-medium cursor-pointer transition">
+                ${opt}
+              </button>
+            `).join('')}
+          </div>
+          <div data-role="fb" class="hidden"></div>
+        </div>
+      `;
+      card.querySelectorAll('.opt-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.idx);
+          const fb = card.querySelector('[data-role="fb"]');
+          if (idx === t.correctIndex) {
+            solved.add(t.id);
+            updateScore();
+            updateNav();
+            card.querySelector('.status-pill').textContent = 'Решено';
+            card.querySelector('.status-pill').className = 'status-pill text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#e5f5ec] text-[#187246]';
+            showFeedback(fb, true, `<strong>Верно!</strong> ${t.explain}`);
+          } else {
+            showFeedback(fb, false, `<strong>Неверно.</strong> ${t.explain}`);
+          }
+        });
+      });
+      host.appendChild(card);
+    }
+
+    // ==================== РЕНДЕР БЛОКА 3 ====================
+    function renderBlock3(host) {
+      const t = BLOCK_3_TASKS[qIndex];
+      host.innerHTML = '';
+      const card = document.createElement('div');
+      card.className = 'bg-[#fffdf8] border border-[#d8cebe] rounded-2xl p-4 sm:p-5 shadow-sm flex-1 flex flex-col justify-between min-h-0 overflow-hidden';
+      card.innerHTML = `
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="font-bold text-base sm:text-lg">${t.title}</h2>
+            <span class="status-pill text-xs font-semibold px-2.5 py-0.5 rounded-full ${solved.has(t.id) ? 'bg-[#e5f5ec] text-[#187246]' : 'bg-[#efe9dc] text-[#5a6570]'}">
+              ${solved.has(t.id) ? 'Решено' : `Вопрос ${qIndex + 1} из ${BLOCK_3_TASKS.length}`}
+            </span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4 text-xs sm:text-sm">
+            <div class="p-3.5 rounded-xl bg-[#eaf3fa] border border-[#9ec4e3] space-y-2.5">
+              <div class="font-bold text-[#155a94]">Катод (−)</div>
+              <select data-role="catEq" class="chem-eq w-full rounded-lg border border-[#9ec4e3] bg-white px-2.5 py-2 text-sm">
+                <option value="">— полуреакция —</option>
+                ${t.eqPoolCath.map(eq => `<option value="${eq}">${eq}</option>`).join('')}
+              </select>
+              <select data-role="catProc" class="w-full rounded-lg border border-[#9ec4e3] bg-white px-2.5 py-2 text-xs sm:text-sm">
+                <option value="">— процесс —</option>
+                <option value="восстановление">восстановление</option>
+                <option value="окисление">окисление</option>
+              </select>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#fbeeed] border border-[#e6aba5] space-y-2.5">
+              <div class="font-bold text-[#b3382b]">Анод (+)</div>
+              <select data-role="anoEq" class="chem-eq w-full rounded-lg border border-[#e6aba5] bg-white px-2.5 py-2 text-sm">
+                <option value="">— полуреакция —</option>
+                ${t.eqPoolAno.map(eq => `<option value="${eq}">${eq}</option>`).join('')}
+              </select>
+              <select data-role="anoProc" class="w-full rounded-lg border border-[#e6aba5] bg-white px-2.5 py-2 text-xs sm:text-sm">
+                <option value="">— процесс —</option>
+                <option value="восстановление">восстановление</option>
+                <option value="окисление">окисление</option>
+              </select>
+            </div>
+          </div>
+          <button data-role="check" class="px-5 py-2.5 rounded-xl bg-[#174c6b] hover:opacity-95 text-white text-sm font-semibold cursor-pointer">
+            Проверить полуреакции
+          </button>
+          <div data-role="fb" class="hidden"></div>
+        </div>
+      `;
+      card.querySelector('[data-role="check"]').addEventListener('click', () => {
+        const ok =
+          card.querySelector('[data-role="catEq"]').value === t.cathodeEq &&
+          card.querySelector('[data-role="catProc"]').value === t.cathodeProc &&
+          card.querySelector('[data-role="anoEq"]').value === t.anodeEq &&
+          card.querySelector('[data-role="anoProc"]').value === t.anodeProc;
+        const fb = card.querySelector('[data-role="fb"]');
+        if (ok) {
+          solved.add(t.id);
+          updateScore();
+          updateNav();
+          card.querySelector('.status-pill').textContent = 'Решено';
+          card.querySelector('.status-pill').className = 'status-pill text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#e5f5ec] text-[#187246]';
+          showFeedback(fb, true, `<strong>Верно!</strong> ${t.explain}`);
+        } else {
+          showFeedback(fb, false, '<strong>Проверьте ответ:</strong> на катоде всегда идёт восстановление (+e⁻), на аноде — окисление (−e⁻).');
+        }
+      });
+      host.appendChild(card);
+    }
+
+    // ==================== РЕНДЕР БЛОКА 4 ====================
+    function renderBlock4(host) {
+      const t = BLOCK_4_TASKS[qIndex];
+      host.innerHTML = '';
+      const card = document.createElement('div');
+      card.className = 'bg-[#fffdf8] border border-[#d8cebe] rounded-2xl p-4 sm:p-5 shadow-sm flex-1 flex flex-col justify-between min-h-0 overflow-hidden';
+      card.innerHTML = `
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="font-bold text-base sm:text-lg">${t.title}</h2>
+            <span class="status-pill text-xs font-semibold px-2.5 py-0.5 rounded-full ${solved.has(t.id) ? 'bg-[#e5f5ec] text-[#187246]' : 'bg-[#efe9dc] text-[#5a6570]'}">
+              ${solved.has(t.id) ? 'Решено' : `Вопрос ${qIndex + 1} из ${BLOCK_4_TASKS.length}`}
+            </span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4 text-xs sm:text-sm">
+            <div>
+              <label class="block text-[#155a94] font-semibold mb-1">Продукт (катод)</label>
+              <select data-role="cathProd" class="w-full rounded-xl border border-[#d8cebe] bg-[#f6f2e9] px-2.5 py-2">
+                <option value="">—</option>
+                ${t.cathProdOpts.map(o => `<option value="${o}">${o}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[#155a94] font-semibold mb-1">Среда (катод)</label>
+              <select data-role="cathPh" class="w-full rounded-xl border border-[#d8cebe] bg-[#f6f2e9] px-2.5 py-2">
+                <option value="">—</option>
+                <option value="нейтральная">нейтральная</option>
+                <option value="щелочная">щелочная</option>
+                <option value="кислая">кислая</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[#b3382b] font-semibold mb-1">Продукт (анод)</label>
+              <select data-role="anoProd" class="w-full rounded-xl border border-[#d8cebe] bg-[#f6f2e9] px-2.5 py-2">
+                <option value="">—</option>
+                ${t.anoProdOpts.map(o => `<option value="${o}">${o}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[#b3382b] font-semibold mb-1">Среда (анод)</label>
+              <select data-role="anoPh" class="w-full rounded-xl border border-[#d8cebe] bg-[#f6f2e9] px-2.5 py-2">
+                <option value="">—</option>
+                <option value="нейтральная">нейтральная</option>
+                <option value="щелочная">щелочная</option>
+                <option value="кислая">кислая</option>
+              </select>
+            </div>
+          </div>
+          <div class="mb-4 text-xs sm:text-sm">
+            <label class="block font-semibold mb-1">Суммарное уравнение</label>
+            <select data-role="sumEq" class="chem-eq w-full rounded-xl border border-[#d8cebe] bg-[#f6f2e9] px-3 py-2.5 text-sm">
+              <option value="">— выберите суммарное уравнение —</option>
+              ${t.sumEqOpts.map(eq => `<option value="${eq}">${eq}</option>`).join('')}
+            </select>
+          </div>
+          <button data-role="check" class="px-5 py-2.5 rounded-xl bg-[#174c6b] hover:opacity-95 text-white text-sm font-semibold cursor-pointer">
+            Проверить прогноз
+          </button>
+          <div data-role="fb" class="hidden"></div>
+        </div>
+      `;
+      card.querySelector('[data-role="check"]').addEventListener('click', () => {
+        const ok =
+          card.querySelector('[data-role="cathProd"]').value === t.cathProd &&
+          card.querySelector('[data-role="cathPh"]').value === t.cathPh &&
+          card.querySelector('[data-role="anoProd"]').value === t.anoProd &&
+          card.querySelector('[data-role="anoPh"]').value === t.anoPh &&
+          card.querySelector('[data-role="sumEq"]').value === t.sumEq;
+        const fb = card.querySelector('[data-role="fb"]');
+        if (ok) {
+          solved.add(t.id);
+          updateScore();
+          updateNav();
+          card.querySelector('.status-pill').textContent = 'Решено';
+          card.querySelector('.status-pill').className = 'status-pill text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#e5f5ec] text-[#187246]';
+          showFeedback(fb, true, `<strong>Верно!</strong> ${t.explain}`);
+        } else {
+          showFeedback(fb, false, '<strong>Есть ошибки.</strong> Сверьте продукты, среду (OH⁻ — щелочная, H⁺ — кислая) и суммарное уравнение.');
+        }
+      });
+      host.appendChild(card);
+    }
+
+    function renderActiveBlock() {
+      const host = document.getElementById('blockContainer');
+      if (activeBlock === 1) renderBlock1(host);
+      else if (activeBlock === 2) renderBlock2(host);
+      else if (activeBlock === 3) renderBlock3(host);
+      else renderBlock4(host);
+      updateNav();
+    }
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeBlock = Number(btn.dataset.block);
+        qIndex = 0;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderActiveBlock();
+      });
+    });
+
+    document.getElementById('prevQBtn').addEventListener('click', () => {
+      if (qIndex > 0) {
+        qIndex--;
+        renderActiveBlock();
+      }
+    });
+
+    document.getElementById('nextQBtn').addEventListener('click', () => {
+      const list = getCurrentList();
+      if (qIndex < list.length - 1) {
+        qIndex++;
+        renderActiveBlock();
+      }
+    });
+
+    document.getElementById('resetAllBtn').addEventListener('click', () => {
+      solved.clear();
+      qIndex = 0;
+      updateScore();
+      renderActiveBlock();
+    });
+
+    updateScore();
+    renderActiveBlock();
+  </script>
+</body>
+</html>
